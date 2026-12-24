@@ -313,13 +313,28 @@ if [ -r "$CARD_ROOT/lsd_jar.sh" ]; then
     # CLUSTERMAP_TURN_INFO), and so does the CarPlay map's steering-wheel
     # zoom (ClusterMapWheelZoom.jar, ClusterMapNavAsiaZoom.jar on K1006_2),
     # but only the ones the installer added.
-    for EXTRA in music:VCAndroidAutoMusic.jar turns:VCAndroidAutoTurns.jar wheelzoom:ClusterMapWheelZoom.jar navasiazoom:ClusterMapNavAsiaZoom.jar vwwheelzoom:ClusterMapVWWheelZoom.jar gfxkeep:ClusterMapGfxKeep.jar aacover:AAcoverart_hook.jar vcviewsync:VCViewSwitch.jar a3java:A3JavaBootstrap.jar; do
+      for EXTRA in music:VCAndroidAutoMusic.jar turns:VCAndroidAutoTurns.jar wheelzoom:ClusterMapWheelZoom.jar navasiazoom:ClusterMapNavAsiaZoom.jar vwwheelzoom:ClusterMapVWWheelZoom.jar gfxkeep:ClusterMapGfxKeep.jar aacover:AAcoverart_hook.jar vcviewsync:VCViewSwitch.jar pdcguard:ClusterMapPdcGuard.jar a3java:A3JavaBootstrap.jar; do
         EXTRA_MARKER=/mnt/app/eso/hmi/lsd/.aacluster_${EXTRA%%:*}_added
         EXTRA_JAR=${EXTRA#*:}
         if [ ! -f "$EXTRA_MARKER" ]; then
             continue
         fi
+        if sh "$CARD_ROOT/lsd_jar.sh" remove $EXTRA_JAR; then
+            mount -uw /mnt/app 2>/dev/null && {
+                rm -f "$EXTRA_MARKER"
+                mount -ur /mnt/app 2>/dev/null || true
+            }
+            echo "Removed $EXTRA_JAR, which the installer had added."
+        else
+            echo "WARNING: could not remove $EXTRA_JAR; lsd.sh is unchanged." >&2
+        fi
     done
+    if [ -f /mnt/app/eso/hmi/lsd/images/HMIEarlyAppsEvoHigh/2199999.png ]; then
+        if mount -uw /mnt/app 2>/dev/null; then
+            rm -f /mnt/app/eso/hmi/lsd/images/HMIEarlyAppsEvoHigh/2199999.png
+            mount -ur /mnt/app 2>/dev/null || true
+        fi
+    fi
     if [ -f /mnt/app/root/vcaa_turn_text ]; then
         if mount -uw /mnt/app 2>/dev/null; then
             rm -f /mnt/app/root/vcaa_turn_text
