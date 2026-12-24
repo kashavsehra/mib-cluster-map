@@ -319,15 +319,6 @@ if [ -r "$CARD_ROOT/lsd_jar.sh" ]; then
         if [ ! -f "$EXTRA_MARKER" ]; then
             continue
         fi
-        if sh "$CARD_ROOT/lsd_jar.sh" remove $EXTRA_JAR; then
-            mount -uw /mnt/app 2>/dev/null && {
-                rm -f "$EXTRA_MARKER"
-                mount -ur /mnt/app 2>/dev/null || true
-            }
-            echo "Removed $EXTRA_JAR, which the installer had added."
-        else
-            echo "WARNING: could not remove $EXTRA_JAR; lsd.sh is unchanged." >&2
-        fi
     done
     if [ -f /mnt/app/root/vcaa_turn_text ]; then
         if mount -uw /mnt/app 2>/dev/null; then
