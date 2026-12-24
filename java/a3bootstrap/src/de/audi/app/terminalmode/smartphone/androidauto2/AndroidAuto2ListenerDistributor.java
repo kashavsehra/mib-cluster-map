@@ -31,6 +31,16 @@ public class AndroidAuto2ListenerDistributor implements DSIAndroidAuto2Listener 
             }
         } catch (Throwable t) {}
         invokeViewSwitch("start", new Class[0], new Object[0]);
+
+        try {
+            Method getBC = context.getClass().getMethod("getBundleContext", new Class[0]);
+            Object bc = getBC.invoke(context, new Object[0]);
+            if (bc != null) {
+                invokePdcGuard("setBundleContext", new Class[]{Object.class}, new Object[]{bc});
+            }
+        } catch (Throwable t) {}
+        invokePdcGuard("start", new Class[0], new Object[0]);
+        
         discoverReferences(context);
     }
 
@@ -132,6 +142,7 @@ public class AndroidAuto2ListenerDistributor implements DSIAndroidAuto2Listener 
         if (implementsInterface(obj, "org.osgi.framework.BundleContext")) {
             invokeViewSwitch("setBundleContext", new Class[]{Object.class}, new Object[]{obj});
             invokeBridge("setBundleContext", new Class[]{Object.class}, new Object[]{obj});
+            invokePdcGuard("setBundleContext", new Class[]{Object.class}, new Object[]{obj});
         }
 
         if ("de.audi.tghu.navi.app.cluster.ClusterService".equals(clsName) ||
@@ -199,6 +210,15 @@ public class AndroidAuto2ListenerDistributor implements DSIAndroidAuto2Listener 
         } catch (Throwable t) {}
     }
 
+    private static void invokePdcGuard(String method, Class[] types, Object[] args) {
+        try {
+            Class guard = Class.forName("com.mhi2.pdcguard.PdcGuardWatcher");
+            Method m = guard.getMethod(method, types);
+            m.invoke(null, args);
+        } catch (Throwable ignored) {}
+    }
+
+    
 
     public void updateNowPlayingData(TrackData a, int b) {
         debugLog("updateNowPlayingData received from DSI");
@@ -243,17 +263,21 @@ public class AndroidAuto2ListenerDistributor implements DSIAndroidAuto2Listener 
         }
     }
     public void videoFocusRequestNotification(int a, int b) {
+        invokePdcGuard("setProjectionActive", new Class[]{boolean.class}, new Object[]{new Boolean(a == 1)});
         for (int i = 0; i < listeners.size(); i++) {
             DSIAndroidAuto2Listener l = (DSIAndroidAuto2Listener) listeners.elementAt(i);
             if (l != null) try { l.videoFocusRequestNotification(a, b); } catch (Throwable t) {}
         }
     }
+
     public void videoAvailable(boolean a, int b) {
+        invokePdcGuard("setProjectionActive", new Class[]{boolean.class}, new Object[]{new Boolean(a)});
         for (int i = 0; i < listeners.size(); i++) {
             DSIAndroidAuto2Listener l = (DSIAndroidAuto2Listener) listeners.elementAt(i);
             if (l != null) try { l.videoAvailable(a, b); } catch (Throwable t) {}
         }
     }
+
     public void audioFocusRequestNotification(int a, int b) {
         for (int i = 0; i < listeners.size(); i++) {
             DSIAndroidAuto2Listener l = (DSIAndroidAuto2Listener) listeners.elementAt(i);
