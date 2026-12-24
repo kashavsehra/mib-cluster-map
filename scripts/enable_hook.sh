@@ -2367,16 +2367,62 @@ else
     esac
 fi
 
+
+# ---- Java interface: PDC/OPS overlay guard on A3 8V (AU37x) -----------------
+PG=`sed -n 's/^CLUSTERMAP_PDC_GUARD=\([a-z0-9]*\)[ 	]*$/\1/p' \
+    "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | tail -1`
+PG_JAR=ClusterMapPdcGuard.jar
+PG_MARKER=/mnt/app/eso/hmi/lsd/.aacluster_pdcguard_added
+PG_PNG=/mnt/app/eso/hmi/lsd/images/HMIEarlyAppsEvoHigh/2199999.png
+PG_WHY=
+PG_ACTIVE=0
+if [ "$PG" = 0 ]; then
+    PG_WHY="off (CLUSTERMAP_PDC_GUARD=0)"
+elif ! train_has "$PROFILES" "$TRAIN" vcviewsync; then
+    PG_WHY="not made for $TRAIN"
+elif ! vs_size_ok "`file_size /ifs/lsd.jxe`"; then
+    PG_WHY="this unit's interface (lsd.jxe, `file_size /ifs/lsd.jxe` bytes) is not a build it was checked against"
+elif [ ! -r "$CARD_ROOT/carplay/$PG_JAR" ] || [ ! -r "$LSD_SH" ] || [ ! -r "$CARD_ROOT/lsd_jar.sh" ]; then
+    PG_WHY="its files are not in this package"
+fi
+if [ -z "$PG_WHY" ]; then
+    if sh "$CARD_ROOT/lsd_jar.sh" add $PG_JAR "$CARD_ROOT/carplay/$PG_JAR"; then
+        PG_ACTIVE=1
+        if mount -uw /mnt/app 2>/dev/null; then
+            : > "$PG_MARKER"
+            if [ -r "$CARD_ROOT/carplay/2199999.png" ]; then
+                mkdir -p /mnt/app/eso/hmi/lsd/images/HMIEarlyAppsEvoHigh
+                cp "$CARD_ROOT/carplay/2199999.png" "$PG_PNG" 2>/dev/null && chmod 644 "$PG_PNG" 2>/dev/null || true
+            fi
+            mount -ur /mnt/app 2>/dev/null || true
+        fi
+        echo "PDC overlay guard: on; keeps CarPlay/Android Auto full-screen when OPS sensors activate (after a reboot)."
+    else
+        echo "WARNING: could not add $PG_JAR; lsd.sh is unchanged." >&2
+    fi
+elif [ -f "$PG_MARKER" ] && sh "$CARD_ROOT/lsd_jar.sh" loaded $PG_JAR; then
+    if sh "$CARD_ROOT/lsd_jar.sh" remove $PG_JAR; then
+        if mount -uw /mnt/app 2>/dev/null; then rm -f "$PG_MARKER" "$PG_PNG"; mount -ur /mnt/app 2>/dev/null || true; fi
+        echo "PDC overlay guard: removed, $PG_WHY."
+    else
+        echo "WARNING: could not remove $PG_JAR; lsd.sh is unchanged." >&2
+    fi
+fi
+
+
+
+
 # Both optional modules use the same listener replacement, but their feature
 # jars and settings remain independent. Keep the bootstrap while either
 # module is active (or while a failed removal left its marker behind).
 A3_JAR=A3JavaBootstrap.jar
 A3_MARKER=/mnt/app/eso/hmi/lsd/.aacluster_a3java_added
 A3_ACTIVE=0
-if [ "$AC_ACTIVE" -eq 1 ] || [ "$VS_ACTIVE" -eq 1 ] ||
-   [ -f "$AC_MARKER" ] || [ -f "$VS_MARKER" ]; then
+if [ "$AC_ACTIVE" -eq 1 ] || [ "$VS_ACTIVE" -eq 1 ] || [ "$PG_ACTIVE" -eq 1 ] ||
+   [ -f "$AC_MARKER" ] || [ -f "$VS_MARKER" ] || [ -f "$PG_MARKER" ]; then
     A3_ACTIVE=1
 fi
+
 if [ "$A3_ACTIVE" -eq 1 ]; then
     if sh "$CARD_ROOT/lsd_jar.sh" add $A3_JAR "$CARD_ROOT/carplay/$A3_JAR"; then
         if mount -uw /mnt/app 2>/dev/null; then
